@@ -1,17 +1,10 @@
-0184-onc-fb-scale v2: scale logical 1125x2436 surface to 720x1520 panel.
+0184-onc-fb-scale v3: sweetfb_scale=1 -> nearest-neighbour full-screen scale.
 
-sweetfb_scale=1 -> nearest-neighbour scale full-screen surface into panel.
 --- a/iokit/Kernel/arm/SweetFramebuffer.cpp
 +++ b/iokit/Kernel/arm/SweetFramebuffer.cpp
-@@ -525,10 +525,40 @@
- 			h = (int32_t)s->height;
+@@ -529,2 +529,27 @@
  		}
- 		if (sx < 0 || sy < 0) {
- 			sx = sy = 0;
- 		}
-+		/* 0184: before the logical->panel crop below, if sweetfb_scale=1 and
-+		 * this is a full-screen BGRA surface on a 24bpp panel, sample the
-+		 * ENTIRE source into the whole panel (nearest neighbour). */
++		/* 0184: sweetfb_scale=1 scales the full screen surface to the panel. */
 +		{
 +			uint32_t sv = 0;
 +			if (fPanelBpp == 3 && bpe == 4 && src != 0 &&
@@ -29,10 +22,7 @@ sweetfb_scale=1 -> nearest-neighbour scale full-screen surface into panel.
 +						uint32_t ix = (uint32_t)(((uint64_t)ox * (uint64_t)s->width) /
 +						    (uint64_t)fWidth);
 +						const uint8_t *sp = sp0 + (uint64_t)ix * 4;
-+						dp[0] = sp[2];
-+						dp[1] = sp[1];
-+						dp[2] = sp[0];
-+						dp += 3;
++						dp[0] = sp[2]; dp[1] = sp[1]; dp[2] = sp[0]; dp += 3;
 +					}
 +				}
 +				s->release();
@@ -40,7 +30,3 @@ sweetfb_scale=1 -> nearest-neighbour scale full-screen surface into panel.
 +			}
 +		}
  		if (dx < 0 || dy < 0) {
- 			dx = dy = 0;
- 		}
- 		/* Logical (presented) display coordinates -> panel coordinates. */
- 		dx -= fOffX;

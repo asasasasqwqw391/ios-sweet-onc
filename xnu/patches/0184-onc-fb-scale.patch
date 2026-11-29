@@ -1,11 +1,11 @@
-0184-onc-fb-scale: scale logical 1125x2436 surface to 720x1520 panel.
+0184-onc-fb-scale v2: scale logical 1125x2436 surface to 720x1520 panel.
 
-With sweetfb_scale=1 a full-screen BGRA surface is nearest-neighbour
-scaled into the whole panel instead of centre-cropped. Default keeps old behaviour.
-
+sweetfb_scale=1 -> nearest-neighbour scale full-screen surface into panel.
 --- a/iokit/Kernel/arm/SweetFramebuffer.cpp
 +++ b/iokit/Kernel/arm/SweetFramebuffer.cpp
-@@ -467,6 +467,36 @@
+@@ -525,10 +525,40 @@
+ 			h = (int32_t)s->height;
+ 		}
  		if (sx < 0 || sy < 0) {
  			sx = sy = 0;
  		}
@@ -42,3 +42,5 @@ scaled into the whole panel instead of centre-cropped. Default keeps old behavio
  		if (dx < 0 || dy < 0) {
  			dx = dy = 0;
  		}
+ 		/* Logical (presented) display coordinates -> panel coordinates. */
+ 		dx -= fOffX;

@@ -1,0 +1,44 @@
+0184-onc-fb-scale: scale logical 1125x2436 surface to 720x1520 panel.
+
+With sweetfb_scale=1 a full-screen BGRA surface is nearest-neighbour
+scaled into the whole panel instead of centre-cropped. Default keeps old behaviour.
+
+--- a/iokit/Kernel/arm/SweetFramebuffer.cpp
++++ b/iokit/Kernel/arm/SweetFramebuffer.cpp
+@@ -467,6 +467,36 @@
+ 		if (sx < 0 || sy < 0) {
+ 			sx = sy = 0;
+ 		}
++		/* 0184: before the logical->panel crop below, if sweetfb_scale=1 and
++		 * this is a full-screen BGRA surface on a 24bpp panel, sample the
++		 * ENTIRE source into the whole panel (nearest neighbour). */
++		{
++			uint32_t sv = 0;
++			if (fPanelBpp == 3 && bpe == 4 && src != 0 &&
++			    PE_parse_boot_argn("sweetfb_scale", &sv, sizeof(sv)) && sv != 0 &&
++			    w == (int32_t)s->width && h == (int32_t)s->height &&
++			    s->width > fWidth && s->height > fHeight) {
++				uint32_t perRow = s->bytesPerRow;
++				for (int32_t oy = 0; oy < (int32_t)fHeight; oy++) {
++					uint32_t iy = (uint32_t)(((uint64_t)oy * (uint64_t)s->height) /
++					    (uint64_t)fHeight);
++					const uint8_t *sp0 = (const uint8_t *)(src + s->offset +
++					    (uint64_t)iy * perRow);
++					uint8_t *dp = (uint8_t *)(fPixels + (uint64_t)oy * fRowBytes);
++					for (int32_t ox = 0; ox < (int32_t)fWidth; ox++) {
++						uint32_t ix = (uint32_t)(((uint64_t)ox * (uint64_t)s->width) /
++						    (uint64_t)fWidth);
++						const uint8_t *sp = sp0 + (uint64_t)ix * 4;
++						dp[0] = sp[2];
++						dp[1] = sp[1];
++						dp[2] = sp[0];
++						dp += 3;
++					}
++				}
++				s->release();
++				continue;
++			}
++		}
+ 		if (dx < 0 || dy < 0) {
+ 			dx = dy = 0;
+ 		}

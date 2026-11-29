@@ -1,10 +1,12 @@
-0184-onc-fb-scale v3: sweetfb_scale=1 -> nearest-neighbour full-screen scale.
+0184-onc-fb-scale v4: sweetfb_scale=1 -> nearest-neighbour full-screen scale.
 
 --- a/iokit/Kernel/arm/SweetFramebuffer.cpp
 +++ b/iokit/Kernel/arm/SweetFramebuffer.cpp
-@@ -529,2 +529,27 @@
+@@ -630,6 +630,31 @@
+ 		if (sx < 0 || sy < 0) {
+ 			sx = sy = 0;
  		}
-+		/* 0184: sweetfb_scale=1 scales the full screen surface to the panel. */
++		/* 0184: sweetfb_scale=1 scales the full-screen surface into the panel. */
 +		{
 +			uint32_t sv = 0;
 +			if (fPanelBpp == 3 && bpe == 4 && src != 0 &&
@@ -30,3 +32,5 @@
 +			}
 +		}
  		if (dx < 0 || dy < 0) {
+ 			dx = dy = 0;
+ 		}

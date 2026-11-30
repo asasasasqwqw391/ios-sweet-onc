@@ -72,20 +72,35 @@
   * Persistent console log on the eMMC root ("sweetlog").
   *
   * Patch 0047 keeps every console character in a 4 MiB ring (fed from
-@@ -3539,6 +3602,16 @@
+@@ -3539,6 +3602,14 @@
  	devfs_make_node(makedev(oe.cmajor, 0), DEVFS_CHAR, UID_ROOT,
  	    GID_OPERATOR, 0640, "remmcroot0");
  
 +	int touch_major = cdevsw_add(-1, &onc_touch_cdevsw);
 +	if (touch_major >= 0) {
 +		devfs_make_node(makedev(touch_major, 0), DEVFS_CHAR, UID_ROOT, GID_WHEEL, 0666, "hakios-touch");
-+		printf("ONC TOUCH: /dev/hakios-touch ready (major %d)
-+", touch_major);
++		printf("ONC TOUCH: /dev/hakios-touch ready (major %d)\n", touch_major);
 +	} else {
-+		printf("ONC TOUCH: cdevsw_add failed
-+");
++		printf("ONC TOUCH: cdevsw_add failed\n");
 +	}
 +
  	oe.ready = true;
  	printf("ONC EMMC: ready: %s b(%d,0) /dev/emmcroot0, /dev/remmcroot0, "
  	    "first lba 0x%llx, %llu MiB, 512-byte sectors, %s\n",
+@@ -3602,16 +3673,6 @@
+ 	} else {
+ 		printf("SWEET LOG: partition too small for the log tail, disabled\n");
+ 	}
+-	/* 0185: optional input-driver start (boot-arg oncinput=1). Default off,
+-	 * because starting these on the emmcroot path is being diagnosed. */
+-	{
+-		uint32_t oncinput = 0;
+-		if (PE_parse_boot_argn("oncinput", &oncinput, sizeof(oncinput)) && oncinput) {
+-			extern void sweet_keys_init(void);
+-			sweet_keys_init();
+-			printf("ONC EMMC: keys driver started\n");
+-		}
+-	}
+ 	return 0;
+ 
+ fail:

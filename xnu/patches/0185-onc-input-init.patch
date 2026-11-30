@@ -1,21 +1,19 @@
-0185-onc-input-init: start sweet_keys/touch on emmcroot0 root path.
+0185-onc-input-keys: start sweet_keys on emmcroot0 root path (no touch).
 
 --- a/bsd/dev/onc_emmc.c
 +++ b/bsd/dev/onc_emmc.c
-@@ -3602,6 +3602,17 @@
+@@ -3602,6 +3602,15 @@
  	} else {
  		printf("SWEET LOG: partition too small for the log tail, disabled\n");
  	}
-+	/* 0185: input drivers (HID services in iokit/Kernel/arm/hid/SweetHID.cpp).
-+	 * They are only started by the UFS root path, but our root is emmcroot0,
-+	 * so backboardd opened SweetHIDTouch/SweetHIDButtons with no producer.
-+	 * Start them here too so touch and keys actually reach the window server. */
++	/* 0186: keys driver (HID service in iokit/Kernel/arm/hid/SweetHID.cpp).
++	 * It is only started by the UFS root path, but our root is emmcroot0,
++	 * so backboardd opened SweetHIDButtons with no producer. Touch is left
++	 * out here: sweet_touch_init() stalls the boot on this root path (WDT). */
 +	{
 +		extern void sweet_keys_init(void);
-+		extern void sweet_touch_init(void);
 +		sweet_keys_init();
-+		sweet_touch_init();
-+		printf("ONC EMMC: input drivers started (keys + touch)\n");
++		printf("ONC EMMC: keys driver started\n");
 +	}
  	return 0;
  

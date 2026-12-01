@@ -1,20 +1,9 @@
 --- a/iokit/Kernel/arm/SweetAccel.cpp
 +++ b/iokit/Kernel/arm/SweetAccel.cpp
-@@ -34,6 +34,9 @@
- IOAcceleratorES::start(IOService *provider)
- {
- 	if (!IOService::start(provider)) return false;
-+	int probe = 0;
-+	if (PE_parse_boot_argn("a5xxprobe", &probe, sizeof(probe)) && probe)
-+		s5_scm_probe();
- 	/* Empty plugin name: let Metal discovery fall back to CPU renderer. */
- 	setProperty("MetalPluginName", "");
- 	setProperty("MetalPluginClassName", "");
-@@ -78,4 +81,61 @@
- 	return true;
- }
+@@ -23,6 +23,63 @@
+ #include <IOKit/IOLib.h>
+ #include <libkern/c++/OSString.h>
  
-+
 +/* A5XX (Adreno 506) SCM/TrustZone probe -- READ ONLY, gated by boot-arg a5xxprobe=1.
 + * Asks TrustZone via SMC #0 whether the PAS calls needed to authenticate the a506
 + * ZAP shader are available. Never touches a GPU register or powers the GPU;
@@ -71,4 +60,17 @@
 +	IOLog("SWEET A5XX: PAS_IS_SUPPORTED(13) -> ret=%d ans=%#llx\n", r, answer);
 +	IOLog("SWEET A5XX: SCM probe done\n");
 +}
- #endif /* SWEET */
++
+ class IOAcceleratorES : public IOService {
+ 	OSDeclareDefaultStructors(IOAcceleratorES);
+ public:
+@@ -34,6 +91,9 @@
+ IOAcceleratorES::start(IOService *provider)
+ {
+ 	if (!IOService::start(provider)) return false;
++	int probe = 0;
++	if (PE_parse_boot_argn("a5xxprobe", &probe, sizeof(probe)) && probe)
++		s5_scm_probe();
+ 	/* Empty plugin name: let Metal discovery fall back to CPU renderer. */
+ 	setProperty("MetalPluginName", "");
+ 	setProperty("MetalPluginClassName", "");

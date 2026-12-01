@@ -1,11 +1,19 @@
 --- a/iokit/Kernel/arm/SweetAccel.cpp
 +++ b/iokit/Kernel/arm/SweetAccel.cpp
-@@ -16,6 +16,65 @@
-  * Every registration is logged so we can confirm the match actually fires.
-  */
- #include <pexpert/arm64/board_config.h>
-+#include <pexpert/pexpert.h>
-+#include <libkern/libkern.h>
+@@ -34,6 +34,9 @@
+ IOAcceleratorES::start(IOService *provider)
+ {
+ 	if (!IOService::start(provider)) return false;
++	int probe = 0;
++	if (PE_parse_boot_argn("a5xxprobe", &probe, sizeof(probe)) && probe)
++		s5_scm_probe();
+ 	/* Empty plugin name: let Metal discovery fall back to CPU renderer. */
+ 	setProperty("MetalPluginName", "");
+ 	setProperty("MetalPluginClassName", "");
+@@ -78,4 +81,61 @@
+ 	return true;
+ }
+ 
 +
 +/* A5XX (Adreno 506) SCM/TrustZone probe -- READ ONLY, gated by boot-arg a5xxprobe=1.
 + * Asks TrustZone via SMC #0 whether the PAS calls needed to authenticate the a506
@@ -63,16 +71,4 @@
 +	IOLog("SWEET A5XX: PAS_IS_SUPPORTED(13) -> ret=%d ans=%#llx\n", r, answer);
 +	IOLog("SWEET A5XX: SCM probe done\n");
 +}
- 
- #if defined(SWEET)
- #include <IOKit/IOService.h>
-@@ -34,6 +93,9 @@
- IOAcceleratorES::start(IOService *provider)
- {
- 	if (!IOService::start(provider)) return false;
-+	int probe = 0;
-+	if (PE_parse_boot_argn("a5xxprobe", &probe, sizeof(probe)) && probe)
-+		s5_scm_probe();
- 	/* Empty plugin name: let Metal discovery fall back to CPU renderer. */
- 	setProperty("MetalPluginName", "");
- 	setProperty("MetalPluginClassName", "");
+ #endif /* SWEET */

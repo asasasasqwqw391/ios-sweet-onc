@@ -1,20 +1,17 @@
 --- a/iokit/Kernel/arm/SweetAccel.cpp
 +++ b/iokit/Kernel/arm/SweetAccel.cpp
-@@ -16,6 +16,76 @@
+@@ -16,6 +16,65 @@
   * Every registration is logged so we can confirm the match actually fires.
   */
  #include <pexpert/arm64/board_config.h>
 +#include <pexpert/pexpert.h>
 +#include <libkern/libkern.h>
 +
-+/*
-+ * A5XX (Adreno 506) SCM/TrustZone probe -- READ ONLY, gated by boot-arg
-+ * a5xxprobe=1. Asks TrustZone via SMC #0 whether the PAS calls needed to
-+ * authenticate the a506 ZAP shader are available. Never touches a GPU
-+ * register or powers the GPU; default is fully inert.
-+ * SCM convention from qcom_scm-smc.c, verified against R1 hakios.adreno.c
-+ * running EL1-under-hypervisor on a Snapdragon phone.
-+ */
++/* A5XX (Adreno 506) SCM/TrustZone probe -- READ ONLY, gated by boot-arg a5xxprobe=1.
++ * Asks TrustZone via SMC #0 whether the PAS calls needed to authenticate the a506
++ * ZAP shader are available. Never touches a GPU register or powers the GPU;
++ * default is fully inert. SCM convention from qcom_scm-smc.c, verified against
++ * R1 hakios.adreno.c running EL1-under-hypervisor on a Snapdragon phone. */
 +#define S5_SCM_FAST   (1ULL << 31)
 +#define S5_SCM_64     (1ULL << 30)
 +#define S5_SCM_SIP    (2ULL << 24)
@@ -23,8 +20,8 @@
 +#define S5_SCM_PAS_INIT_IMAGE    S5_SCM_CALL(2, 1)
 +#define S5_SCM_PAS_AUTH_RESET    S5_SCM_CALL(2, 5)
 +#define S5_SCM_PAS_IS_SUPPORTED  S5_SCM_CALL(2, 7)
-+#define S5_SCM_INTERRUPTED       1   /* R1: preempted call returns 1 */
-+#define S5_ONE_VALUE             1   /* SCM arg descriptor: one plain value */
++#define S5_SCM_INTERRUPTED       1
++#define S5_ONE_VALUE             1
 +#define S5_PAS_GPU               13
 +
 +static int32_t
@@ -57,27 +54,19 @@
 +	uint64_t how = S5_SCM_FAST | S5_SCM_64 | S5_SCM_SIP;
 +	uint64_t answer = 0;
 +	int32_t r;
-+	IOLog("SWEET A5XX: SCM probe start (read-only, no GPU power)
-+");
-+	r = s5_scm(how | S5_SCM_IS_CALL_AVAILABLE, S5_ONE_VALUE,
-+	    S5_SCM_SIP | S5_SCM_PAS_INIT_IMAGE, &answer);
-+	IOLog("SWEET A5XX: PAS_INIT_IMAGE available -> ret=%d ans=%#llx
-+", r, answer);
-+	r = s5_scm(how | S5_SCM_IS_CALL_AVAILABLE, S5_ONE_VALUE,
-+	    S5_SCM_SIP | S5_SCM_PAS_AUTH_RESET, &answer);
-+	IOLog("SWEET A5XX: PAS_AUTH_RESET available -> ret=%d ans=%#llx
-+", r, answer);
++	IOLog("SWEET A5XX: SCM probe start (read-only, no GPU power)\n");
++	r = s5_scm(how | S5_SCM_IS_CALL_AVAILABLE, S5_ONE_VALUE, S5_SCM_SIP | S5_SCM_PAS_INIT_IMAGE, &answer);
++	IOLog("SWEET A5XX: PAS_INIT_IMAGE avail -> ret=%d ans=%#llx\n", r, answer);
++	r = s5_scm(how | S5_SCM_IS_CALL_AVAILABLE, S5_ONE_VALUE, S5_SCM_SIP | S5_SCM_PAS_AUTH_RESET, &answer);
++	IOLog("SWEET A5XX: PAS_AUTH_RESET avail -> ret=%d ans=%#llx\n", r, answer);
 +	r = s5_scm(how | S5_SCM_PAS_IS_SUPPORTED, S5_ONE_VALUE, S5_PAS_GPU, &answer);
-+	IOLog("SWEET A5XX: PAS_IS_SUPPORTED(13 GPU) -> ret=%d ans=%#llx
-+", r, answer);
-+	IOLog("SWEET A5XX: SCM probe done
-+");
++	IOLog("SWEET A5XX: PAS_IS_SUPPORTED(13) -> ret=%d ans=%#llx\n", r, answer);
++	IOLog("SWEET A5XX: SCM probe done\n");
 +}
-+
  
  #if defined(SWEET)
  #include <IOKit/IOService.h>
-@@ -34,6 +104,9 @@
+@@ -34,6 +93,9 @@
  IOAcceleratorES::start(IOService *provider)
  {
  	if (!IOService::start(provider)) return false;

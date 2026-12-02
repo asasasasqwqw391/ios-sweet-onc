@@ -16,16 +16,17 @@
  			 * IOKit/SMP starts, so a CPU-bring-up panic resets into
 --- a/bsd/dev/onc_emmc.c
 +++ b/bsd/dev/onc_emmc.c
-@@ -2753,8 +2753,42 @@
+@@ -2753,8 +2753,43 @@
  		sweet_wdt_arm(ticks);
  	}
  }
  
-+/* 0255: early GPU probe with ml_io_map_unmappable(VM_WIMG_IO).
++/* 0254: early GPU probe with ml_io_map_unmappable(VM_WIMG_IO).
 + * 0254 with plain ml_io_map hung: SWEET_LESSONS #5 says Qualcomm protected
 + * memory + Apple kernel mapping low regions as cacheable causes hangs.
 + * unmappable+VM_WIMG_IO gives true device memory (video_console uses it).
 + * Gate: boot-arg gpuearly=1. */
++extern vm_offset_t ml_io_map_unmappable(vm_offset_t phys, vm_size_t size, uint32_t flags);
 +void
 +sweet_early_gpu_probe(void)
 +{

@@ -1,0 +1,59 @@
+--- a/osfmk/arm/arm_init.c
++++ b/osfmk/arm/arm_init.c
+@@ -657,8 +657,13 @@
+ 		extern void sweet_early_reset_install(void);
+ 
+ 		kprintf("SWEET RESET: arm_init hook +\n");
+ 		sweet_early_reset_install();
++		/* 0254: early GPU power-on probe (VM+console up, before IOKit). */
++		{
++			extern void sweet_early_gpu_probe(void);
++			sweet_early_gpu_probe();
++		}
+ 		{
+ 			/*
+ 			 * 0146: clear the Android BCB from the kernel before
+ 			 * IOKit/SMP starts, so a CPU-bring-up panic resets into
+--- a/bsd/dev/onc_emmc.c
++++ b/bsd/dev/onc_emmc.c
+@@ -2755,8 +2755,40 @@
+ }
+ 
+ /* Disarm the safety WDT once a live boot passed the early init/SMP phase. */
+ static void
++/* 0254: early GPU power-on step1 -- runs from arm_init() after PE_init_cpu(),
++ * when VM is up and ml_io_map works but before IOKit (where GPU mmio hangs).
++ * Gate: boot-arg gpuearly=1 (default off). Opens gcc_gpu_cfg_ahb then reads
++ * GPUCC. Addresses from sdm630.dtsi + gcc/gpucc-sdm660.c. */
++void
++sweet_early_gpu_probe(void)
++{
++	uint32_t gpuearly = 0;
++	vm_offset_t gcc, gpucc, gpu;
++	uint32_t cbcr;
++	if (!PE_parse_boot_argn("gpuearly", &gpuearly, sizeof(gpuearly)) || !gpuearly)
++		return;
++	kprintf("SWEET GPUEARLY: probe start\n");
++	gcc = ml_io_map(0x00100000, 0x94000);
++	if (!gcc) { kprintf("SWEET GPUEARLY: gcc map FAILED\n"); return; }
++	cbcr = *(volatile uint32_t *)(gcc + 0x71004);
++	kprintf("SWEET GPUEARLY: gpu_cfg_ahb before = %#x\n", cbcr);
++	*(volatile uint32_t *)(gcc + 0x71004) = cbcr | 1u;
++	delay(10);
++	kprintf("SWEET GPUEARLY: gpu_cfg_ahb after = %#x\n", *(volatile uint32_t *)(gcc + 0x71004));
++	gpucc = ml_io_map(0x05065000, 0x9038);
++	if (gpucc) {
++		kprintf("SWEET GPUEARLY: gpucc CX=%#x GX=%#x PLL0=%#x AHB=%#x\n",
++		    *(volatile uint32_t *)(gpucc + 0x1004), *(volatile uint32_t *)(gpucc + 0x1094),
++		    *(volatile uint32_t *)(gpucc + 0x0), *(volatile uint32_t *)(gpucc + 0x1078));
++	} else kprintf("SWEET GPUEARLY: gpucc map FAILED\n");
++	gpu = ml_io_map(0x05000000, 0x40000);
++	if (gpu) kprintf("SWEET GPUEARLY: gpu3d [0]=%#x [4]=%#x\n",
++	    *(volatile uint32_t *)gpu, *(volatile uint32_t *)(gpu + 4));
++	kprintf("SWEET GPUEARLY: probe done\n");
++}
++
+ sweet_wdt_disarm(void)
+ {
+ 	vm_offset_t wdt = sweet_wdt_get();
+ 

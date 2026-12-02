@@ -12,7 +12,7 @@
 + *   GPUCC 0x05065000 (0x9038). */
 +#include <mach/vm_param.h>
 +#include <vm/vm_kern.h>
-+extern vm_offset_t ml_io_map(vm_offset_t phys_addr, vm_size_t size); /* XNU: no header declares it */
++extern "C" vm_offset_t ml_io_map(vm_offset_t phys_addr, vm_size_t size); /* C symbol from osfmk */
 +
 +struct s5_block { const char *name; uint32_t phys, size; vm_offset_t base; };
 +static uint32_t __attribute__((noinline))

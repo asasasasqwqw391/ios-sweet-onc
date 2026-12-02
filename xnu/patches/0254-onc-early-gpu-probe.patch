@@ -16,12 +16,11 @@
  			 * IOKit/SMP starts, so a CPU-bring-up panic resets into
 --- a/bsd/dev/onc_emmc.c
 +++ b/bsd/dev/onc_emmc.c
-@@ -2762,8 +2762,40 @@
- 
- 	if (wdt == 0) {
- 		return;
+@@ -2753,8 +2753,40 @@
+ 		sweet_wdt_arm(ticks);
  	}
-+
+ }
+ 
 +/* 0254: early GPU power-on step1 -- runs from arm_init() after PE_init_cpu(),
 + * when VM is up and ml_io_map works but before IOKit (where GPU mmio hangs).
 + * Gate: boot-arg gpuearly=1 (default off). Opens gcc_gpu_cfg_ahb then reads
@@ -53,7 +52,8 @@
 +	    *(volatile uint32_t *)gpu, *(volatile uint32_t *)(gpu + 4));
 +	kprintf("SWEET GPUEARLY: probe done\n");
 +}
- 	oe_wr(wdt, SWEET_WDT_EN, 0);
- 	__asm__ volatile("dsb sy" ::: "memory");
- 	oe_wr(wdt, SWEET_WDT_RST, 1);
- 	__asm__ volatile("dsb sy" ::: "memory");
++
+ /* Disarm the safety WDT once a live boot passed the early init/SMP phase. */
+ static void
+ sweet_wdt_disarm(void)
+ {

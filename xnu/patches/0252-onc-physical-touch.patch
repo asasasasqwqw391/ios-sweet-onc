@@ -1,0 +1,24 @@
+--- a/bsd/dev/onc_emmc.c
++++ b/bsd/dev/onc_emmc.c
+@@ -3609,8 +3609,21 @@
+ 	} else {
+ 		printf("ONC TOUCH: cdevsw_add failed\n");
+ 	}
+ 
++	/* 0252: start the real physical touch driver (goodix/fts on I2C qup11).
++	 * sweet_touch_init() launches a kernel thread that waits sweettouchdelay
++	 * (default 45s) before probing the bus, so calling it here is safe;
++	 * unlike sweet_keys_init() it does not touch SPMI at root-mount time.
++	 * Gated by onctouch=1 (default off) to preserve the known-stable boot. */
++	{
++		uint32_t onctouch = 0;
++		if (PE_parse_boot_argn("onctouch", &onctouch, sizeof(onctouch)) && onctouch) {
++			extern void sweet_touch_init(void);
++			sweet_touch_init();
++			printf("ONC EMMC: physical touch driver started\n");
++		}
++	}
+ 	oe.ready = true;
+ 	printf("ONC EMMC: ready: %s b(%d,0) /dev/emmcroot0, /dev/remmcroot0, "
+ 	    "first lba 0x%llx, %llu MiB, 512-byte sectors, %s\n",
+ 	    want, oe.bmajor, oe.first_lba,

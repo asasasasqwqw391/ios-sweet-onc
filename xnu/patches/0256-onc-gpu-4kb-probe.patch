@@ -1,6 +1,6 @@
 --- a/iokit/Kernel/arm/SweetAccel.cpp
 +++ b/iokit/Kernel/arm/SweetAccel.cpp
-@@ -116,6 +116,25 @@
+@@ -116,6 +116,26 @@
  	IOLog("SWEET REGS: unmappable probe done\n");
  }
  
@@ -8,6 +8,7 @@
 + * 0143 maps 0xb017000 with 4KB successfully; our 512KB maps hang.
 + * Test SIZE hypothesis: map only the single 4KB page holding 0x71004.
 + * IOLog each step so persistent log shows exactly where it hangs. */
++extern "C" vm_offset_t ml_io_map(vm_offset_t phys, vm_size_t size);
 +static uint32_t __attribute__((noinline))
 +s6_rd(vm_offset_t a)
 +{ uint32_t v; __asm__ volatile ("ldr %w0, [%1]" : "=r"(v) : "r"(a) : "memory"); return v; }
@@ -26,7 +27,7 @@
  class IOAcceleratorES : public IOService {
  	OSDeclareDefaultStructors(IOAcceleratorES);
  public:
-@@ -133,6 +152,9 @@
+@@ -133,6 +153,9 @@
  	int doregs = 0;
  	if (PE_parse_boot_argn("a5xxregs", &doregs, sizeof(doregs)) && doregs)
  		s5_regs_probe();

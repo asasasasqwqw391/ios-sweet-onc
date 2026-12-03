@@ -1,17 +1,16 @@
 --- a/iokit/Kernel/arm/SweetAccel.cpp
 +++ b/iokit/Kernel/arm/SweetAccel.cpp
-@@ -80,6 +80,44 @@
+@@ -80,6 +80,42 @@
  	IOLog("SWEET A5XX: SCM probe done\n");
  }
  
-+/* SDM632 (Adreno 506) GPU power-on STEP 1, gated by boot-arg a5xxregs=1.
-+ * Opens gcc_gpu_cfg_ahb (the clock of the GPU clock controller's own registers)
-+ * BEFORE any GPU/GPUCC/SMMU access -- without it those MMIO reads hang -> WDT.
-+ * Then reads GPUCC GDSC/PLL state. Addresses from sdm630.dtsi + gcc/gpucc-sdm660.c.
-+ * gcc base 0x00100000, GCC_GPU_CFG_AHB_CBCR 0x71004 (bit0 enable, bit31 off). */
++/* SDM632 GPU power-on probe, gated by a5xxregs=1. IOKit layer (persistent log works).
++ * Uses ml_io_map_unmappable(VM_WIMG_IO=7) -- device memory, not cacheable -- so
++ * reads of GCC/GPUCC registers do not hang (SWEET_LESSONS #5, 0179).
++ * sdm630.dtsi + gcc/gpucc-sdm660.c: gcc 0x100000/0x71004, gpucc 0x5065000. */
 +#include <mach/vm_param.h>
 +#include <vm/vm_kern.h>
-+extern "C" vm_offset_t ml_io_map(vm_offset_t phys_addr, vm_size_t size); /* C symbol from osfmk */
++extern "C" vm_offset_t ml_io_map_unmappable(vm_offset_t phys, vm_size_t size, uint32_t flags);
 +
 +static uint32_t __attribute__((noinline))
 +s5_rd(vm_offset_t a)
@@ -22,30 +21,29 @@
 +static void
 +s5_regs_probe(void)
 +{
-+	vm_offset_t gcc = ml_io_map(0x00100000, 0x94000);
-+	vm_offset_t gpucc = 0, gpu = 0;
++	vm_offset_t gcc, gpucc;
 +	uint32_t cbcr;
-+	IOLog("SWEET REGS: power-on step1 start\n");
-+	if (gcc == 0) { IOLog("SWEET REGS: gcc map FAILED\n"); return; }
-+	/* enable the clock that makes GPUCC registers answer */
++	IOLog("SWEET REGS: unmappable probe start\n");
++	gcc = ml_io_map_unmappable(0x00100000, 0x80000, 7u);
++	IOLog("SWEET REGS: gcc mapped %#llx\n", (unsigned long long)gcc);
++	if (!gcc) return;
 +	cbcr = s5_rd(gcc + 0x71004);
-+	IOLog("SWEET REGS: gcc_gpu_cfg_ahb before = %#x\n", cbcr);
++	IOLog("SWEET REGS: cfg_ahb before %#x\n", cbcr);
 +	s5_wr(gcc + 0x71004, cbcr | 1u);
 +	delay(10);
-+	IOLog("SWEET REGS: gcc_gpu_cfg_ahb after = %#x\n", s5_rd(gcc + 0x71004));
-+	gpucc = ml_io_map(0x05065000, 0x9038);
-+	if (gpucc == 0) { IOLog("SWEET REGS: gpucc map FAILED\n"); return; }
-+	IOLog("SWEET REGS: gpucc CX_GDSCR(1004)=%#x GX_GDSCR(1094)=%#x PLL0(0)=%#x AHB(1078)=%#x\n",
-+	    s5_rd(gpucc + 0x1004), s5_rd(gpucc + 0x1094), s5_rd(gpucc + 0x0), s5_rd(gpucc + 0x1078));
-+	gpu = ml_io_map(0x05000000, 0x40000);
-+	if (gpu) IOLog("SWEET REGS: gpu3d [0]=%#x [4]=%#x\n", s5_rd(gpu), s5_rd(gpu + 4));
-+	IOLog("SWEET REGS: power-on step1 done\n");
++	IOLog("SWEET REGS: cfg_ahb after %#x\n", s5_rd(gcc + 0x71004));
++	gpucc = ml_io_map_unmappable(0x05065000, 0x9038, 7u);
++	IOLog("SWEET REGS: gpucc mapped %#llx\n", (unsigned long long)gpucc);
++	if (gpucc)
++		IOLog("SWEET REGS: gpucc CX=%#x GX=%#x PLL0=%#x\n",
++		    s5_rd(gpucc+0x1004), s5_rd(gpucc+0x1094), s5_rd(gpucc+0x0));
++	IOLog("SWEET REGS: unmappable probe done\n");
 +}
 +
  class IOAcceleratorES : public IOService {
  	OSDeclareDefaultStructors(IOAcceleratorES);
  public:
-@@ -94,6 +132,9 @@
+@@ -94,6 +130,9 @@
  	int probe = 0;
  	if (PE_parse_boot_argn("a5xxprobe", &probe, sizeof(probe)) && probe)
  		s5_scm_probe();
